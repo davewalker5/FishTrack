@@ -1,0 +1,35 @@
+name: FishTrack tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Qt system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1
+
+      - name: Install test dependencies
+        # Neural backend tests use stubs and do not require model runtimes or weights.
+        run: |
+          python -m pip install 'pytest>=8,<10' 'numpy>=2.3,<3' \
+            'opencv-contrib-python-headless>=4.13,<5' 'PySide6>=6.10,<7'
+          python -m pip install --no-deps -e .
+
+      - name: Run tests
+        run: python -m pytest -ra
