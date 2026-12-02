@@ -31,6 +31,7 @@ def download_checkpoint(model: str, directory: Path) -> Path:
     if target.exists():
         if not target.is_file() or not zipfile.is_zipfile(target):
             raise OSError(f"Existing checkpoint is not a valid archive: {target}")
+
         LOGGER.info("Checkpoint already present: %s", target)
         return target
 
@@ -54,15 +55,17 @@ def download_checkpoint(model: str, directory: Path) -> Path:
         # Check transfer length when supplied, then verify the expected archive format.
         if advertised is not None and received != int(advertised):
             raise OSError("Checkpoint download was incomplete")
+
         if not zipfile.is_zipfile(temporary):
             raise OSError("Downloaded checkpoint is not a valid PyTorch archive")
 
         # Publish without overwriting a checkpoint another setup process may have created.
         os.link(temporary, target)
-        LOGGER.info("Downloaded %.1f MB; SHA-256 %s", received / 1_000_000, digest.hexdigest())
+        LOGGER.info(
+            "Downloaded %.1f MB; SHA-256 %s", received / 1_000_000, digest.hexdigest()
+        )
         return target
     finally:
-
         # Remove staging files on both success and failure.
         temporary.unlink(missing_ok=True)
 
@@ -73,7 +76,6 @@ def main(argv: list[str] | None = None) -> int:
     :param argv: Optional explicit argument list.
     :return: Zero on success and one on a download failure.
     """
-
     # Resolve the requested model explicitly before performing any network transfer.
     parser = argparse.ArgumentParser(description="Download official SAM 2.1 weights")
     parser.add_argument("--model", choices=tuple(MODEL_NAMES), default="tiny")
@@ -85,6 +87,7 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, urllib.error.URLError) as error:
         LOGGER.error("Cannot download checkpoint: %s", error)
         return 1
+
     return 0
 
 

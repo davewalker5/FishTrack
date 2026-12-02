@@ -39,6 +39,7 @@ def download_grounding(directory: Path) -> Path:
         if all((directory / filename).is_file() for filename in REQUIRED_FILES):
             LOGGER.info("Grounding DINO snapshot already present: %s", directory)
             return directory
+
         raise OSError(
             f"Existing model directory is incomplete; choose a new directory: {directory}"
         )
@@ -51,7 +52,6 @@ def download_grounding(directory: Path) -> Path:
         snapshot = Path(temporary) / "model"
         LOGGER.info("Downloading %s at %s", MODEL_ID, MODEL_REVISION)
         try:
-
             # Fetch only the pinned model assets, excluding alternative pickle weights.
             snapshot_download(
                 repo_id=MODEL_ID,
@@ -62,14 +62,17 @@ def download_grounding(directory: Path) -> Path:
             )
         except (OSError, RuntimeError, ValueError) as error:
             raise OSError(f"Cannot download Grounding DINO: {error}") from error
+
         if not all((snapshot / filename).is_file() for filename in REQUIRED_FILES):
             raise OSError("Downloaded Grounding DINO snapshot is incomplete")
 
         # Record provenance before exposing the completed snapshot to inference.
         (snapshot / "fishtrack-model.json").write_text(
-            json.dumps({"model_id": MODEL_ID, "revision": MODEL_REVISION}, indent=2) + "\n"
+            json.dumps({"model_id": MODEL_ID, "revision": MODEL_REVISION}, indent=2)
+            + "\n"
         )
         snapshot.rename(directory)
+
     LOGGER.info("Grounding DINO is ready: %s", directory)
     return directory
 
@@ -80,10 +83,13 @@ def main(argv: list[str] | None = None) -> int:
     :param argv: Optional explicit command-line arguments.
     :return: Zero on success, one on setup failure.
     """
-
     # Keep downloads an explicit setup operation rather than a side effect of inference.
-    parser = argparse.ArgumentParser(description="Download the local Grounding DINO Tiny model")
-    parser.add_argument("--directory", type=Path, default=Path("models/grounding-dino-tiny"))
+    parser = argparse.ArgumentParser(
+        description="Download the local Grounding DINO Tiny model"
+    )
+    parser.add_argument(
+        "--directory", type=Path, default=Path("models/grounding-dino-tiny")
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     try:
@@ -91,6 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as error:
         LOGGER.error("%s", error)
         return 1
+
     return 0
 
 

@@ -25,7 +25,9 @@ def configure_logging() -> RotatingFileHandler:
     handler = RotatingFileHandler(
         directory / "fishtrack.log", maxBytes=2_000_000, backupCount=3, encoding="utf-8"
     )
-    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    handler.setFormatter(
+        logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
+    )
     logging.getLogger().setLevel(logging.INFO)
     logging.getLogger().addHandler(handler)
     return handler
@@ -61,12 +63,14 @@ def configure_style(application: QApplication) -> None:
     }
     for role, color in colors.items():
         palette.setColor(role, QColor(color))
+
     for role in (
         QPalette.ColorRole.WindowText,
         QPalette.ColorRole.Text,
         QPalette.ColorRole.ButtonText,
     ):
         palette.setColor(QPalette.ColorGroup.Disabled, role, QColor("#666666"))
+
     application.setPalette(palette)
 
 
@@ -78,7 +82,9 @@ def main(argv: list[str] | None = None) -> int:
     """
     parser = argparse.ArgumentParser(description="FishTrack desktop interface")
     parser.add_argument(
-        "--folder", type=Path, help="Open a footage folder instead of the remembered folder"
+        "--folder",
+        type=Path,
+        help="Open a footage folder instead of the remembered folder",
     )
     args = parser.parse_args(argv)
     application = QApplication(sys.argv[:1])

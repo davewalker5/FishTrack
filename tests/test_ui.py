@@ -103,7 +103,10 @@ def test_file_filtering_and_safe_automatic_output(tmp_path):
     for name in ("reef.mp4", "UPPER.MP4", "notes.txt", "reef.mov"):
         (tmp_path / name).touch()
     (tmp_path / "nested.mp4").mkdir()
-    assert [item.path.name for item in scan_folder(tmp_path)] == ["reef.mp4", "UPPER.MP4"]
+    assert [item.path.name for item in scan_folder(tmp_path)] == [
+        "reef.mp4",
+        "UPPER.MP4",
+    ]
     options = default_options()
     source = tmp_path / "reef.mp4"
     assert output_path(source, options).name == "reef-Auto-SAM2-tracked.mp4"
@@ -117,12 +120,18 @@ def test_option_groups_restore_unlimited_conventional_and_switch_to_sam2(applica
     """Changing methods must not turn an unlimited conventional limit into one frame."""
     panel = OptionsPanel(default_options())
     conventional = replace(
-        default_options(), backend="conventional", selection="motion", duration=0.0, max_frames=0
+        default_options(),
+        backend="conventional",
+        selection="motion",
+        duration=0.0,
+        max_frames=0,
     )
     panel.set_values(conventional)
     assert panel.values().max_frames == 0
     assert panel.isTabEnabled(2) and not panel.isTabEnabled(1)
-    panel.controls["backend"].setCurrentIndex(panel.controls["backend"].findData("sam2"))
+    panel.controls["backend"].setCurrentIndex(
+        panel.controls["backend"].findData("sam2")
+    )
     assert panel.values().max_frames == 240
     assert panel.values().selection == "automatic"
     assert panel.isTabEnabled(1) and not panel.isTabEnabled(2)
@@ -201,7 +210,9 @@ def test_engine_cancellation_removes_partial_video(tmp_path):
 
     hooks = ProcessingHooks(cancelled=lambda: cancelled, progress=progress)
     with pytest.raises(ProcessingCancelled):
-        process_video(source, output, DetectionConfig(), ProcessingConfig(), hooks=hooks)
+        process_video(
+            source, output, DetectionConfig(), ProcessingConfig(), hooks=hooks
+        )
     assert source.read_bytes() == original
     assert set(tmp_path.glob("*.mp4")) == {source}
 
@@ -211,7 +222,10 @@ def test_worker_review_request_and_cancellation_are_nonblocking(application, tmp
     source = tmp_path / "source.mp4"
     source_video(source)
     worker = ProcessingWorker(
-        source, tmp_path / "output.mp4", DetectionConfig(), ProcessingConfig(select_roi=True)
+        source,
+        tmp_path / "output.mp4",
+        DetectionConfig(),
+        ProcessingConfig(select_roi=True),
     )
     requests = []
     worker.review_requested.connect(requests.append)
@@ -231,7 +245,11 @@ def test_main_window_processing_success_refresh_and_restore(application, tmp_pat
     source_video(source)
     store = SettingsStore(tmp_path / "preferences")
     conventional = replace(
-        default_options(), backend="conventional", selection="motion", duration=0.0, max_frames=4
+        default_options(),
+        backend="conventional",
+        selection="motion",
+        duration=0.0,
+        max_frames=4,
     )
     store.save(Preferences(str(tmp_path), "", conventional))
     window = MainWindow(store)
@@ -340,7 +358,9 @@ def test_qt_review_is_used_during_real_processing(application, tmp_path):
     application.processEvents()
 
 
-def test_closing_cancels_before_destroying_active_thread(application, tmp_path, monkeypatch):
+def test_closing_cancels_before_destroying_active_thread(
+    application, tmp_path, monkeypatch
+):
     """Closing waits for cooperative cancellation before destroying a worker thread."""
     from fishtrack.gui import worker as worker_module
 
@@ -351,7 +371,12 @@ def test_closing_cancels_before_destroying_active_thread(application, tmp_path, 
         Preferences(
             str(tmp_path),
             "",
-            replace(default_options(), backend="conventional", selection="motion", max_frames=1),
+            replace(
+                default_options(),
+                backend="conventional",
+                selection="motion",
+                max_frames=1,
+            ),
         )
     )
 
@@ -362,13 +387,18 @@ def test_closing_cancels_before_destroying_active_thread(application, tmp_path, 
             time.sleep(0.005)
 
     monkeypatch.setattr(worker_module, "process_video", waiting_job)
-    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(
+        QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes
+    )
     window = MainWindow(store)
     window.show()
     window.start_processing()
     window.close()
     wait_until(application, lambda: window.worker is None and not window.isVisible())
-    assert window.close_requested and not (tmp_path / "source-Manual-CV-tracked.mp4").exists()
+    assert (
+        window.close_requested
+        and not (tmp_path / "source-Manual-CV-tracked.mp4").exists()
+    )
 
 
 def test_diagnostics_choose_unused_folder(tmp_path):
@@ -382,7 +412,9 @@ def test_diagnostics_choose_unused_folder(tmp_path):
     assert second != first and not second.exists()
 
 
-def test_rotating_log_setup_uses_selected_standard_directory(application, tmp_path, monkeypatch):
+def test_rotating_log_setup_uses_selected_standard_directory(
+    application, tmp_path, monkeypatch
+):
     """Application logs are bounded, persistent and separate from preferences/defaults."""
     from fishtrack.gui import app as app_module
 
@@ -393,7 +425,10 @@ def test_rotating_log_setup_uses_selected_standard_directory(application, tmp_pa
     try:
         logging.getLogger("fishtrack.ui-test").info("Persistent log verification")
         handler.flush()
-        assert "Persistent log verification" in (tmp_path / "logs/fishtrack.log").read_text()
+        assert (
+            "Persistent log verification"
+            in (tmp_path / "logs/fishtrack.log").read_text()
+        )
     finally:
         root.removeHandler(handler)
         root.setLevel(previous_level)
@@ -428,13 +463,18 @@ def test_conventional_proposals_enable_grounding_controls(application, tmp_path)
         ("conventional", "motion", "reef-Manual-CV-tracked.mp4"),
     ],
 )
-def test_output_name_identifies_acquisition_and_tracker(tmp_path, backend, selection, expected):
+def test_output_name_identifies_acquisition_and_tracker(
+    tmp_path, backend, selection, expected
+):
     """Only DINO acquisition uses Auto, and explicit filenames remain user controlled."""
     source = tmp_path / "reef.mp4"
     source.touch()
     options = replace(default_options(), backend=backend, selection=selection)
     assert output_path(source, options).name == expected
-    assert output_path(source, replace(options, output_name="custom.mp4")).name == "custom.mp4"
+    assert (
+        output_path(source, replace(options, output_name="custom.mp4")).name
+        == "custom.mp4"
+    )
 
 
 def test_analysis_pairing_timeline_and_rendering(application, tmp_path):

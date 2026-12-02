@@ -33,35 +33,47 @@ class DetectionConfig:
 
     def __post_init__(self) -> None:
         """Reject nonfinite or inconsistent thresholds."""
-
         # Validate thresholds up front so invalid values cannot silently disable filtering.
-        values = (self.motion_threshold, self.min_area, self.max_area, self.max_aspect_ratio)
+        values = (
+            self.motion_threshold,
+            self.min_area,
+            self.max_area,
+            self.max_aspect_ratio,
+        )
         if not all(np.isfinite(value) for value in values):
             raise ValueError("Detection thresholds must be finite")
+
         if not np.isfinite(self.min_residual_motion) or self.min_residual_motion <= 0:
             raise ValueError("min_residual_motion must be finite and positive")
+
         if not 0 < self.motion_threshold <= 255:
             raise ValueError("motion_threshold must be in (0, 255]")
+
         if not 0 < self.min_area <= self.max_area or self.max_aspect_ratio < 1:
-            raise ValueError("Require 0 < min_area <= max_area and max_aspect_ratio >= 1")
+            raise ValueError(
+                "Require 0 < min_area <= max_area and max_aspect_ratio >= 1"
+            )
 
 
-def estimate_motion(previous: Image, current: Image) -> tuple[NDArray[np.float64], bool]:
+def estimate_motion(
+    previous: Image, current: Image
+) -> tuple[NDArray[np.float64], bool]:
     """Estimate previous-to-current affine motion using LK features and RANSAC.
 
     :param previous: Previous grayscale frame.
     :param current: Current grayscale frame of the same dimensions.
     :return: Pixel-coordinate affine matrix and whether a reliable fit was found.
     """
-
     # Return an explicit unreliable identity transform when camera motion cannot be fitted.
     identity = np.eye(2, 3, dtype=np.float64)
     points = cv2.goodFeaturesToTrack(previous, 500, 0.01, 10)
     if points is None or len(points) < 8:
         return identity, False
+
     following, status, _ = cv2.calcOpticalFlowPyrLK(previous, current, points, None)
     if following is None or status is None:
         return identity, False
+
     valid = status.ravel() == 1
     valid &= np.isfinite(following).all(axis=(1, 2))
     if np.count_nonzero(valid) < 8:
@@ -78,6 +90,7 @@ def estimate_motion(previous: Image, current: Image) -> tuple[NDArray[np.float64
     scale = np.hypot(matrix[0, 0], matrix[1, 0])
     if not np.isfinite(matrix).all() or not 0.8 <= scale <= 1.25:
         return identity, False
+
     return matrix, True
 
 
@@ -96,14 +109,18 @@ def extract_detections(mask: Image, config: DetectionConfig) -> list[Detection]:
         area = cv2.contourArea(contour)
         if not config.min_area <= area <= config.max_area:
             continue
+
         x, y, width, height = cv2.boundingRect(contour)
         if max(width / height, height / width) > config.max_aspect_ratio:
             continue
+
         moments = cv2.moments(contour)
         if moments["m00"] <= 0:
             continue
+
         centroid = (moments["m10"] / moments["m00"], moments["m01"] / moments["m00"])
         detections.append(Detection(contour, centroid, (x, y, width, height)))
+
     return detections
 
 
@@ -135,7 +152,10 @@ def filter_local_motion(
         x, y, width, height = cv2.boundingRect(contour)
         padding = 12
         left, top = max(0, x - padding), max(0, y - padding)
-        right, bottom = min(size[0], x + width + padding), min(size[1], y + height + padding)
+        right, bottom = (
+            min(size[0], x + width + padding),
+            min(size[1], y + height + padding),
+        )
         region = np.zeros((bottom - top, right - left), np.uint8)
         cv2.drawContours(region, [contour - (left, top)], -1, 255, -1)
 
@@ -146,6 +166,7 @@ def filter_local_motion(
         ring = outer & ~excluded
         if np.count_nonzero(inner) < 4 or np.count_nonzero(ring) < 20:
             continue
+
         local = flow[top:bottom, left:right]
 
         # Subtract nearby background motion to distinguish fish from camera movement.
@@ -157,6 +178,7 @@ def filter_local_motion(
         spread = np.median(np.linalg.norm(local[ring] - background, axis=1)) / scale
         if speed >= max(minimum, 2 * spread):
             accepted.append(detection)
+
     return accepted
 
 
@@ -191,13 +213,17 @@ class MotionDetector:
         if self.previous is not None:
             if self.config.compensate:
                 matrix, reliable = estimate_motion(self.previous, gray)
+
             height, width = gray.shape
             aligned = cv2.warpAffine(self.previous, matrix, (width, height))
 
             # Exclude warped image borders, which have no corresponding source pixels.
             valid = cv2.warpAffine(np.full_like(gray, 255), matrix, (width, height))
             valid = cv2.erode(
-                valid, np.ones((7, 7), np.uint8), borderType=cv2.BORDER_CONSTANT, borderValue=0
+                valid,
+                np.ones((7, 7), np.uint8),
+                borderType=cv2.BORDER_CONSTANT,
+                borderValue=0,
             )
             difference = cv2.absdiff(gray, aligned)
             _, mask = cv2.threshold(
@@ -209,15 +235,20 @@ class MotionDetector:
             mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
             mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel, iterations=2)
             mask = cv2.bitwise_and(mask, valid)
+
         detections = extract_detections(mask, self.config) if detect else []
         if self.previous is not None:
-
             # Suppress acquisition when scene changes or poor alignment make motion ambiguous.
             changed_fraction = np.mean(cv2.absdiff(gray, aligned) > 60)
             if self.config.suppress_unreliable and changed_fraction > 0.65:
                 self.suppression_reason = "scene_change"
-            elif self.config.suppress_unreliable and self.config.compensate and not reliable:
+            elif (
+                self.config.suppress_unreliable
+                and self.config.compensate
+                and not reliable
+            ):
                 self.suppression_reason = "unreliable_alignment"
+
             if self.suppression_reason is not None:
                 detections = []
                 mask[:] = 0

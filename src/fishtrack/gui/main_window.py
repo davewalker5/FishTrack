@@ -76,7 +76,9 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.store = store or SettingsStore()
         self.preferences = self.store.load()
-        self.folder = folder if folder is not None else Path(self.preferences.folder).expanduser()
+        self.folder = (
+            folder if folder is not None else Path(self.preferences.folder).expanduser()
+        )
         self.project_root = project_root or Path(__file__).resolve().parents[3]
         self.worker: ProcessingWorker | None = None
         self.region_dialog: RegionDialog | None = None
@@ -106,6 +108,7 @@ class MainWindow(QMainWindow):
                 )
             except (ValueError, TypeError) as error:
                 LOGGER.warning("Could not restore window geometry: %s", error)
+
         self.refresh()
 
     def _build_window(self) -> None:
@@ -139,7 +142,9 @@ class MainWindow(QMainWindow):
         header.addWidget(analysis_button)
         left_layout.addLayout(header)
         self.folder_label = QLabel()
-        self.folder_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.folder_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
         self.folder_label.setWordWrap(True)
         self.folder_label.setStyleSheet(
             "background-color:#123f49; color:#e5faf7; "
@@ -187,7 +192,9 @@ class MainWindow(QMainWindow):
             "QTableWidget::item:selected {background-color:#126d78;color:white;}"
         )
         self.table.horizontalHeader().setSortIndicator(0, Qt.SortOrder.AscendingOrder)
-        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(
+            0, QHeaderView.ResizeMode.Stretch
+        )
         self.table.horizontalHeader().setSectionResizeMode(
             1, QHeaderView.ResizeMode.ResizeToContents
         )
@@ -209,7 +216,9 @@ class MainWindow(QMainWindow):
             "border:1px solid #42637e; border-radius:6px; "
             "padding:10px 12px; font-weight:600;"
         )
-        self.output_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.output_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
         right_layout.addWidget(self.output_label)
         actions = QHBoxLayout()
         self.process_button = QPushButton("Process video")
@@ -234,6 +243,7 @@ class MainWindow(QMainWindow):
         log_button.clicked.connect(self._open_logs)
         for button in (self.output_button, self.defaults_button, log_button):
             utilities.addWidget(button)
+
         right_layout.addLayout(utilities)
         splitter.addWidget(left)
         splitter.addWidget(right)
@@ -252,6 +262,7 @@ class MainWindow(QMainWindow):
                 dialog.set_run(0, load_run(result_path(self.last_output)))
             except (OSError, ValueError) as error:
                 QMessageBox.warning(self, "Cannot open results", str(error))
+
         dialog.exec()
 
     def selected_source(self) -> Path | None:
@@ -260,11 +271,14 @@ class MainWindow(QMainWindow):
         item = self.table.item(row, 0) if row >= 0 else None
         if item is None or not item.isSelected():
             return None
+
         return Path(item.data(Qt.ItemDataRole.UserRole))
 
     def choose_folder(self) -> None:
         """Choose and immediately remember the current footage folder."""
-        name = QFileDialog.getExistingDirectory(self, "Choose footage folder", str(self.folder))
+        name = QFileDialog.getExistingDirectory(
+            self, "Choose footage folder", str(self.folder)
+        )
         if name:
             self.set_folder(Path(name))
 
@@ -285,6 +299,7 @@ class MainWindow(QMainWindow):
             LOGGER.warning("Cannot read folder: %s", error)
             self.status.setText(f"Cannot read folder: {error}")
             inputs = []
+
         self.table.blockSignals(True)
         self.table.setSortingEnabled(False)
         self.table.clearContents()
@@ -294,19 +309,24 @@ class MainWindow(QMainWindow):
             filename.setData(Qt.ItemDataRole.UserRole, str(item.path))
             filename.setToolTip(str(item.path))
             size = QTableWidgetItem()
-            size.setData(Qt.ItemDataRole.DisplayRole, round(item.size_bytes / 1024**2, 2))
+            size.setData(
+                Qt.ItemDataRole.DisplayRole, round(item.size_bytes / 1024**2, 2)
+            )
             self.table.setItem(row, 0, filename)
             self.table.setItem(row, 1, size)
+
         self.table.setSortingEnabled(True)
         chosen_row = 0
         for row in range(self.table.rowCount()):
             if Path(self.table.item(row, 0).data(Qt.ItemDataRole.UserRole)) == selected:
                 chosen_row = row
                 break
+
         self.table.clearSelection()
         if inputs:
             self.table.setCurrentCell(chosen_row, 0)
             self.table.selectRow(chosen_row)
+
         self.table.blockSignals(False)
         self.file_count.setText(f"{len(inputs)} MP4 file(s)")
         self._selection_changed()
@@ -320,15 +340,18 @@ class MainWindow(QMainWindow):
             self.metadata_label.setText("Choose a folder containing MP4 files")
         elif source != self.preview_path:
             self._load_preview()
+
         self._update_output()
 
     def _load_preview(self) -> None:
         """Decode the selected starting frame, reporting invalid inputs in the main window."""
         if self.worker is not None:
             return
+
         source = self.selected_source()
         if source is None:
             return
+
         start = self.options.controls["start"].value()
         try:
             frame, metadata = preview_frame(source, start)
@@ -337,6 +360,7 @@ class MainWindow(QMainWindow):
             self.status.setText(str(error))
             LOGGER.warning("Preview unavailable: %s", error)
             return
+
         self.preview.set_frame(frame)
         self.preview_path, self.preview_start = source, start
         self.metadata_label.setText(
@@ -347,7 +371,10 @@ class MainWindow(QMainWindow):
     def _settings_changed(self) -> None:
         """Update naming immediately and debounce start-time preview changes."""
         self._update_output()
-        if self.worker is None and self.options.controls["start"].value() != self.preview_start:
+        if (
+            self.worker is None
+            and self.options.controls["start"].value() != self.preview_start
+        ):
             self.preview_timer.start()
 
     def _update_output(self) -> None:
@@ -364,6 +391,7 @@ class MainWindow(QMainWindow):
             else:
                 self.output_label.setText(f"Output file\n{destination}")
                 valid = True
+
         self.process_button.setEnabled(valid and self.worker is None)
 
     def save_preferences(self) -> None:
@@ -373,8 +401,11 @@ class MainWindow(QMainWindow):
         except ValueError as error:
             LOGGER.warning("Keeping previously valid settings: %s", error)
             options = self.preferences.options
+
         preferences = Preferences(
-            str(self.folder), self.saveGeometry().toBase64().data().decode("ascii"), options
+            str(self.folder),
+            self.saveGeometry().toBase64().data().decode("ascii"),
+            options,
         )
         try:
             self.store.save(preferences)
@@ -388,6 +419,7 @@ class MainWindow(QMainWindow):
         source = self.selected_source()
         if self.worker is not None or source is None:
             return
+
         try:
             options = self.options.values()
             destination = output_path(source, options)
@@ -396,6 +428,7 @@ class MainWindow(QMainWindow):
         except ValueError as error:
             QMessageBox.warning(self, "Cannot start processing", str(error))
             return
+
         self.preview_timer.stop()
         self.save_preferences()
         debug_dir = diagnostic_path(destination) if options.diagnostics else None
@@ -419,12 +452,16 @@ class MainWindow(QMainWindow):
         if configuration.backend == "sam2":
             for module in ("torch", "sam2"):
                 if importlib.util.find_spec(module) is None:
-                    raise ValueError("SAM 2 is not installed. Run scripts/make-venv.sh first.")
+                    raise ValueError(
+                        "SAM 2 is not installed. Run scripts/make-venv.sh first."
+                    )
+
             if not configuration.sam2_checkpoint.is_file():
                 raise ValueError(
                     f"SAM 2 checkpoint not found: {configuration.sam2_checkpoint}. "
                     "Choose a checkpoint or run scripts/make-venv.sh."
                 )
+
         if configuration.auto_roi and (
             importlib.util.find_spec("transformers") is None
             or not (configuration.grounding_model / "model.safetensors").is_file()
@@ -444,12 +481,15 @@ class MainWindow(QMainWindow):
             self.defaults_button,
         ):
             widget.setEnabled(not busy)
+
         self.process_button.setEnabled(not busy and self.selected_source() is not None)
         self.cancel_button.setEnabled(busy)
 
     def _job_progress(self, completed: int, total: int, stage: str) -> None:
         """Show stage-aware progress without inventing a percentage for model loading."""
-        self.status.setText(stage if not total else f"{stage} • {completed}/{total} frames")
+        self.status.setText(
+            stage if not total else f"{stage} • {completed}/{total} frames"
+        )
         self.progress.setRange(0, total if total else 0)
         self.progress.setValue(completed)
 
@@ -458,6 +498,7 @@ class MainWindow(QMainWindow):
         if self.worker is None or self.worker.cancel_event.is_set():
             request.ready.set()
             return
+
         dialog = RegionDialog(request.frame, request.initial, self)
         self.region_dialog = dialog
         try:
@@ -482,6 +523,7 @@ class MainWindow(QMainWindow):
         worker = self.worker
         if worker is None:
             return
+
         worker.wait()
         result = worker.result
         self.worker = None
@@ -493,11 +535,14 @@ class MainWindow(QMainWindow):
             self.output_button.setEnabled(True)
             self.refresh()
             self.metadata_label.setText(f"Completed preview • {worker.output.name}")
-            self.status.setText(f"Completed • {result.frames} frames • {worker.output.name}")
+            self.status.setText(
+                f"Completed • {result.frames} frames • {worker.output.name}"
+            )
         elif result.status == "cancelled":
             self.status.setText("Processing cancelled")
         else:
             self.status.setText(f"Processing failed: {result.message}")
+
         worker.deleteLater()
         self._update_output()
         if self.close_requested:
@@ -517,7 +562,9 @@ class MainWindow(QMainWindow):
     def _open_result(self) -> None:
         """Open the most recently completed annotated MP4 in the system video viewer."""
         if self.last_output is not None:
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.last_output.resolve())))
+            QDesktopServices.openUrl(
+                QUrl.fromLocalFile(str(self.last_output.resolve()))
+            )
 
     def _open_logs(self) -> None:
         """Open the platform-specific application log directory."""
@@ -535,8 +582,10 @@ class MainWindow(QMainWindow):
             if answer == QMessageBox.StandardButton.Yes:
                 self.close_requested = True
                 self.cancel_processing()
+
             event.ignore()
             return
+
         self.save_preferences()
         self.shutdown()
         event.accept()
@@ -546,4 +595,5 @@ class MainWindow(QMainWindow):
         if self.worker is not None:
             self.cancel_processing()
             self.worker.wait()
+
         logging.getLogger().removeHandler(self.log_handler)

@@ -2,7 +2,15 @@
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent, QPainter, QPaintEvent, QPen
+from PySide6.QtGui import (
+    QColor,
+    QImage,
+    QKeyEvent,
+    QMouseEvent,
+    QPainter,
+    QPaintEvent,
+    QPen,
+)
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QVBoxLayout, QWidget
 
 from fishtrack.control import Regions
@@ -40,15 +48,23 @@ class FrameView(QWidget):
         """Return the fitted image rectangle in widget coordinates, including letterboxing."""
         if self.image.isNull():
             return QRectF()
-        scale = min(self.width() / self.image.width(), self.height() / self.image.height())
-        width, height = self.image.width() * scale, self.image.height() * scale
-        return QRectF((self.width() - width) / 2, (self.height() - height) / 2, width, height)
 
-    def source_point(self, point: QPointF, clamp: bool = False) -> tuple[float, float] | None:
+        scale = min(
+            self.width() / self.image.width(), self.height() / self.image.height()
+        )
+        width, height = self.image.width() * scale, self.image.height() * scale
+        return QRectF(
+            (self.width() - width) / 2, (self.height() - height) / 2, width, height
+        )
+
+    def source_point(
+        self, point: QPointF, clamp: bool = False
+    ) -> tuple[float, float] | None:
         """Map a widget position to source pixels, rejecting letterbox clicks unless clamped."""
         rectangle = self.image_rect()
         if rectangle.isEmpty() or (not clamp and not rectangle.contains(point)):
             return None
+
         x = (point.x() - rectangle.left()) * self.image.width() / rectangle.width()
         y = (point.y() - rectangle.top()) * self.image.height() / rectangle.height()
         return max(0.0, min(float(self.image.width()), x)), max(
@@ -68,6 +84,7 @@ class FrameView(QWidget):
             )
         else:
             painter.drawImage(self.image_rect(), self.image)
+
         painter.end()
 
 
@@ -76,7 +93,9 @@ class RegionCanvas(FrameView):
 
     changed = Signal()
 
-    def __init__(self, frame: Image, regions: Regions = (), parent: QWidget | None = None) -> None:
+    def __init__(
+        self, frame: Image, regions: Regions = (), parent: QWidget | None = None
+    ) -> None:
         """Display an initial frame and any proposed regions."""
         super().__init__(parent)
         self.set_frame(frame)
@@ -93,7 +112,10 @@ class RegionCanvas(FrameView):
         scale = target.width() / self.image.width()
         x, y, width, height = box
         return QRectF(
-            target.left() + x * scale, target.top() + y * scale, width * scale, height * scale
+            target.left() + x * scale,
+            target.top() + y * scale,
+            width * scale,
+            height * scale,
         )
 
     def paintEvent(self, event: QPaintEvent) -> None:
@@ -105,6 +127,7 @@ class RegionCanvas(FrameView):
             rectangle = self._widget_rectangle(box)
             painter.drawRect(rectangle)
             painter.drawText(rectangle.topLeft() + QPointF(4, 17), str(identifier))
+
         if self.drag_start is not None and self.drag_end is not None:
             x, y = self.drag_start
             end_x, end_y = self.drag_end
@@ -113,6 +136,7 @@ class RegionCanvas(FrameView):
                     (min(x, end_x), min(y, end_y), abs(end_x - x), abs(end_y - y))
                 )
             )
+
         painter.end()
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
@@ -120,6 +144,7 @@ class RegionCanvas(FrameView):
         point = self.source_point(event.position())
         if point is None:
             return
+
         remove = event.button() == Qt.MouseButton.RightButton or bool(
             event.modifiers()
             & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.MetaModifier)
@@ -144,6 +169,7 @@ class RegionCanvas(FrameView):
         """Accept a sufficiently large rectangle and discard accidental tiny drags."""
         if event.button() != Qt.MouseButton.LeftButton or self.drag_start is None:
             return
+
         end = self.source_point(event.position(), clamp=True)
         if end is not None:
             try:
@@ -153,9 +179,11 @@ class RegionCanvas(FrameView):
             except ValueError:
                 # A click or tiny drag is not a new selection.
                 region = None
+
             if region is not None:
                 self.regions.append(region)
                 self.changed.emit()
+
         self.drag_start = self.drag_end = None
         self.update()
 
@@ -177,7 +205,9 @@ class RegionCanvas(FrameView):
 class RegionDialog(QDialog):
     """Review automatic proposals or manually select fish using the same Qt interface."""
 
-    def __init__(self, frame: Image, regions: Regions = (), parent: QWidget | None = None) -> None:
+    def __init__(
+        self, frame: Image, regions: Regions = (), parent: QWidget | None = None
+    ) -> None:
         """Build a modal selection dialog which never accepts an empty selection."""
         super().__init__(parent)
         self.setWindowTitle("FishTrack • Review fish selections")
@@ -209,7 +239,9 @@ class RegionDialog(QDialog):
         """Keep acceptance disabled until at least one fish has been selected."""
         count = len(self.canvas.regions)
         self.count_label.setText(
-            f"{count} fish selected" if count else "Select at least one fish to continue"
+            f"{count} fish selected"
+            if count
+            else "Select at least one fish to continue"
         )
         self.accept_button.setEnabled(count > 0)
 

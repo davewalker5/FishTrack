@@ -86,7 +86,6 @@ def source_fingerprint(path: Path) -> str:
     :param path: Source file to identify independently of its name or location.
     :return: Versioned sampled SHA-256 fingerprint (not a full-file integrity hash).
     """
-
     # Sampling keeps source identification inexpensive even for multi-gigabyte videos.
     size = path.stat().st_size
     digest = hashlib.sha256(str(size).encode("ascii"))
@@ -107,7 +106,6 @@ def capture_cv(run: TrackingRun, frame: int, tracks: list[Track]) -> None:
     :param frame: Canonical source frame.
     :param tracks: Native CV identities; positions are their reported centroids.
     """
-
     # Retained lost identities may contain predictions, which are not observed positions.
     for track in tracks:
         visible = track.missing == 0
@@ -119,7 +117,9 @@ def capture_cv(run: TrackingRun, frame: int, tracks: list[Track]) -> None:
                 "observed" if visible else "lost",
                 float(track.position[0]) if visible else None,
                 float(track.position[1]) if visible else None,
-                tuple(float(value) for value in track.detection.box) if visible else None,
+                tuple(float(value) for value in track.detection.box)
+                if visible
+                else None,
             )
         )
 
@@ -129,7 +129,6 @@ def capture_cv(run: TrackingRun, frame: int, tracks: list[Track]) -> None:
 
 def capture_sam2(run: TrackingRun, frame: int, reports: list[MaskObservation]) -> None:
     """Adapt mask reports using the mask bounding-box centre, not a fabricated centroid."""
-
     # A bounding-box centre is available without retaining the full segmentation mask.
     for report in reports:
         box = report.box
@@ -167,7 +166,9 @@ def track_events(
         or not math.isfinite(area_ratio_threshold)
         or area_ratio_threshold <= 1
     ):
-        raise ValueError("Discontinuity thresholds must be positive; area ratio must exceed one")
+        raise ValueError(
+            "Discontinuity thresholds must be positive; area ratio must exceed one"
+        )
 
     events = []
     previous = None
@@ -177,29 +178,44 @@ def track_events(
         if item.x is None:
             if not lost:
                 events.append(TrackEvent(item.frame, "reported_loss"))
+
             lost = True
             continue
+
         if previous is None:
             events.append(TrackEvent(item.frame, "first_observation"))
         else:
             # Compare source indices so absent reports and omitted frames both reveal gaps.
             gap = item.frame - previous.frame > run.frame_step
             if gap:
-                events.append(TrackEvent(previous.frame + run.frame_step, "missing_observations"))
+                events.append(
+                    TrackEvent(previous.frame + run.frame_step, "missing_observations")
+                )
+
             if lost or gap:
                 events.append(TrackEvent(item.frame, "reacquired"))
 
             # Movement through an unobserved interval is unknown, not a measured jump.
             if not gap:
-                if math.hypot(item.x - previous.x, item.y - previous.y) > position_threshold:
-                    events.append(TrackEvent(item.frame, "possible_position_jump", True))
+                if (
+                    math.hypot(item.x - previous.x, item.y - previous.y)
+                    > position_threshold
+                ):
+                    events.append(
+                        TrackEvent(item.frame, "possible_position_jump", True)
+                    )
+
                 if item.box and previous.box:
-                    ratio = item.box[2] * item.box[3] / (previous.box[2] * previous.box[3])
+                    ratio = (
+                        item.box[2] * item.box[3] / (previous.box[2] * previous.box[3])
+                    )
 
                     # Treat proportional growth and shrinkage symmetrically.
                     if max(ratio, 1 / ratio) > area_ratio_threshold:
-                        events.append(TrackEvent(item.frame, "possible_area_jump", True))
-    
+                        events.append(
+                            TrackEvent(item.frame, "possible_area_jump", True)
+                        )
+
         previous, lost = item, False
 
     if previous is not None:
@@ -207,7 +223,9 @@ def track_events(
 
         # An early endpoint is inferred from missing reports, not proof of tracker failure.
         if previous.frame < run.start_frame + run.processed_frames - 1:
-            events.append(TrackEvent(previous.frame + run.frame_step, "observations_ended", True))
+            events.append(
+                TrackEvent(previous.frame + run.frame_step, "observations_ended", True)
+            )
 
     return events
 
@@ -217,7 +235,6 @@ def track_statistics(run: TrackingRun, track_id: int) -> dict[str, float | int |
 
     :return: Frames, seconds, coverage fraction, pixel distances and square-pixel areas.
     """
-
     # Missing positions must not inflate coverage or contribute stale coordinates to distances.
     items = [item for item in run.track(track_id) if item.x is not None]
     if not items:
@@ -295,7 +312,12 @@ def validate_run(run: TrackingRun) -> None:
         or not isinstance(run.configuration, dict)
         or not all(
             isinstance(value, str) and value
-            for value in (run.source, run.fingerprint, run.run_id, run.application_version)
+            for value in (
+                run.source,
+                run.fingerprint,
+                run.run_id,
+                run.application_version,
+            )
         )
     ):
         raise ValueError("Invalid run metadata")
@@ -307,7 +329,9 @@ def validate_run(run: TrackingRun) -> None:
             type(item.frame) is not int
             or type(item.track_id) is not int
             or item.track_id < 1
-            or not run.start_frame <= item.frame < run.start_frame + run.processed_frames
+            or not run.start_frame
+            <= item.frame
+            < run.start_frame + run.processed_frames
             or (item.frame - run.start_frame) % run.frame_step
             or item.frame <= previous.get(item.track_id, -1)
             or not isinstance(item.status, str)
@@ -332,7 +356,9 @@ def validate_run(run: TrackingRun) -> None:
             raise ValueError("Observation position is outside the source frame")
 
         if item.box is not None:
-            if len(item.box) != 4 or not all(math.isfinite(value) for value in item.box):
+            if len(item.box) != 4 or not all(
+                math.isfinite(value) for value in item.box
+            ):
                 raise ValueError("Invalid bounding box")
 
             x, y, width, height = item.box
@@ -341,9 +367,10 @@ def validate_run(run: TrackingRun) -> None:
 
             if x + width > run.width or y + height > run.height:
                 raise ValueError("Bounding box is outside the source frame")
-    
+
         if item.mask_area is not None and (
-            type(item.mask_area) is not int or not 0 <= item.mask_area <= run.width * run.height
+            type(item.mask_area) is not int
+            or not 0 <= item.mask_area <= run.width * run.height
         ):
             raise ValueError("Invalid mask area")
 
@@ -377,9 +404,12 @@ def save_run(run: TrackingRun, path: Path) -> None:
 
     # Keep raw reports alongside derived metrics so later sessions can reproduce the analysis.
     payload = asdict(run)
-    payload["statistics"] = {str(key): track_statistics(run, key) for key in run.track_ids}
+    payload["statistics"] = {
+        str(key): track_statistics(run, key) for key in run.track_ids
+    }
     payload["events"] = {
-        str(key): [asdict(event) for event in track_events(run, key)] for key in run.track_ids
+        str(key): [asdict(event) for event in track_events(run, key)]
+        for key in run.track_ids
     }
 
     # Stage beside the destination so publication stays on the same filesystem.

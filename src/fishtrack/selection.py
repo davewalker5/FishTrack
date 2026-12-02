@@ -8,7 +8,11 @@ from fishtrack.detection import Image
 
 
 def selection_box(
-    start: tuple[float, float], end: tuple[float, float], scale: float, width: int, height: int
+    start: tuple[float, float],
+    end: tuple[float, float],
+    scale: float,
+    width: int,
+    height: int,
 ) -> tuple[int, int, int, int]:
     """Convert a drag in preview coordinates to a bounded source-frame rectangle.
 
@@ -22,12 +26,14 @@ def selection_box(
     """
     if scale <= 0:
         raise ValueError("Preview scale must be positive")
+
     left = max(0, min(width, round(min(start[0], end[0]) / scale)))
     right = max(0, min(width, round(max(start[0], end[0]) / scale)))
     top = max(0, min(height, round(min(start[1], end[1]) / scale)))
     bottom = max(0, min(height, round(max(start[1], end[1]) / scale)))
     if right - left < 8 or bottom - top < 8:
         raise ValueError("Select a region at least eight pixels wide and high")
+
     return left, top, right - left, bottom - top
 
 
@@ -62,13 +68,21 @@ def select_regions(
     try:
         import tkinter as tk
     except ImportError as error:
-        raise OSError("Interactive selection needs Tk; use --roi X Y W H instead") from error
+        raise OSError(
+            "Interactive selection needs Tk; use --roi X Y W H instead"
+        ) from error
+
     try:
         root = tk.Tk()
     except tk.TclError as error:
-        raise OSError("Cannot open selection window; use --roi X Y W H instead") from error
+        raise OSError(
+            "Cannot open selection window; use --roi X Y W H instead"
+        ) from error
+
     try:
-        root.title("FishTrack — review fish" if initial_regions else "FishTrack — select fish")
+        root.title(
+            "FishTrack — review fish" if initial_regions else "FishTrack — select fish"
+        )
         height, width = frame.shape[:2]
         scale = min(
             1.0,
@@ -79,6 +93,7 @@ def select_regions(
         success, encoded = cv2.imencode(".png", preview)
         if not success:
             raise OSError("Cannot prepare selection preview")
+
         photo = tk.PhotoImage(master=root, data=base64.b64encode(encoded.tobytes()))
         status = tk.StringVar(
             master=root,
@@ -127,6 +142,7 @@ def select_regions(
             nonlocal start, rectangle
             if start is None or rectangle is None:
                 return
+
             try:
                 box = selection_box(start, (event.x, event.y), scale, width, height)
             except ValueError as error:
@@ -138,6 +154,7 @@ def select_regions(
                 status.set(
                     f"{len(boxes)} fish selected. Enter: track. Backspace: undo. Escape: cancel."
                 )
+
             start, rectangle = None, None
 
         def undo(event: tk.Event) -> None:
@@ -145,7 +162,9 @@ def select_regions(
             if boxes:
                 boxes.pop()
                 canvas.delete(rectangles.pop())
-                status.set(f"{len(boxes)} fish selected. Drag another box or press Enter.")
+                status.set(
+                    f"{len(boxes)} fish selected. Drag another box or press Enter."
+                )
 
         def remove(event: tk.Event) -> None:
             """Remove a clicked proposal without disturbing other selected fish."""
@@ -186,6 +205,7 @@ def select_regions(
         root.mainloop()
         if not accepted:
             raise ValueError("Fish selection cancelled")
+
         return tuple(boxes)
     except tk.TclError as error:
         raise OSError("Selection window failed; use --roi X Y W H instead") from error

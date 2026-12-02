@@ -67,7 +67,9 @@ def test_masks_preserve_identity_and_empty_masks_are_not_drawn():
     frame = np.zeros((90, 120, 3), dtype=np.uint8)
     masks = np.zeros((2, 90, 120), dtype=bool)
     masks[0, 20:40, 25:45] = True
-    annotated, observations = annotate_masks(frame, [7, 3], masks, options(track_ids=True))
+    annotated, observations = annotate_masks(
+        frame, [7, 3], masks, options(track_ids=True)
+    )
     assert not frame.any() and annotated.any()
     assert observations[0].identifier == 7 and observations[0].box == (25, 20, 20, 20)
     assert observations[1].identifier == 3 and observations[1].status == "no_mask"
@@ -150,7 +152,11 @@ def inject_predictor(monkeypatch, predictor):
     monkeypatch.setattr(
         sam2_backend,
         "load_predictor",
-        lambda settings: (SimpleNamespace(inference_mode=nullcontext), predictor, "cpu"),
+        lambda settings: (
+            SimpleNamespace(inference_mode=nullcontext),
+            predictor,
+            "cpu",
+        ),
     )
 
 
@@ -161,8 +167,13 @@ def test_sam2_video_integration_and_cleanup(tmp_path, monkeypatch):
     original = source.read_bytes()
     predictor = PredictableVideoPredictor()
     inject_predictor(monkeypatch, predictor)
-    settings = options(rois=((20, 30, 20, 20), (55, 30, 20, 20)), start=1 / 12, max_frames=2)
-    assert process_video(source, output, DetectionConfig(), settings, tmp_path / "debug") == 2
+    settings = options(
+        rois=((20, 30, 20, 20), (55, 30, 20, 20)), start=1 / 12, max_frames=2
+    )
+    assert (
+        process_video(source, output, DetectionConfig(), settings, tmp_path / "debug")
+        == 2
+    )
     from fishtrack.analysis import load_run, result_path
 
     run = load_run(result_path(output))
@@ -174,7 +185,9 @@ def test_sam2_video_integration_and_cleanup(tmp_path, monkeypatch):
     assert run.configuration["selected_rois"] == [[20, 30, 20, 20], [55, 30, 20, 20]]
     assert source.read_bytes() == original and not predictor.directory.exists()
     assert len(predictor.prompts) == 2
-    assert predictor.prompts[1]["obj_id"] == 2 and predictor.prompts[1]["frame_idx"] == 0
+    assert (
+        predictor.prompts[1]["obj_id"] == 2 and predictor.prompts[1]["frame_idx"] == 0
+    )
     assert np.array_equal(predictor.prompts[0]["box"], [20, 30, 40, 50])
     with (tmp_path / "debug" / "sam2-statistics.csv").open() as handle:
         rows = list(csv.DictReader(handle))
@@ -301,7 +314,10 @@ def test_reviewed_auto_proposals_seed_only_accepted_objects(tmp_path, monkeypatc
 
     monkeypatch.setattr(video, "select_regions", review)
     config = options(rois=(), auto_roi=True, max_frames=2)
-    assert process_video(source, output, DetectionConfig(), config, tmp_path / "debug") == 2
+    assert (
+        process_video(source, output, DetectionConfig(), config, tmp_path / "debug")
+        == 2
+    )
     assert len(predictor.prompts) == 1 and predictor.prompts[0]["obj_id"] == 1
     assert np.array_equal(predictor.prompts[0]["box"], [55, 30, 75, 50])
 

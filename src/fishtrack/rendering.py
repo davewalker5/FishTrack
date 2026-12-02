@@ -28,12 +28,17 @@ def annotate(
     for track in tracks:
         if not track.is_visible(min_hits):
             continue
-        color = tuple(64 + (track.identifier * factor) % 192 for factor in (47, 89, 137))
+
+        color = tuple(
+            64 + (track.identifier * factor) % 192 for factor in (47, 89, 137)
+        )
         x, y, width, height = track.detection.box
         if outline:
             cv2.drawContours(result, [track.detection.contour], -1, color, 2)
+
         if bounding_boxes:
             cv2.rectangle(result, (x, y), (x + width, y + height), color, 1)
+
         if track_ids:
             cv2.putText(
                 result,
@@ -45,4 +50,5 @@ def annotate(
                 1,
                 cv2.LINE_AA,
             )
+
     return result

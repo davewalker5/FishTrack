@@ -82,8 +82,12 @@ def test_compensation_reduces_background_motion():
     rng = np.random.default_rng(13)
     first = rng.integers(0, 256, (240, 320, 3), dtype=np.uint8)
     second = cv2.warpAffine(first, np.array([[1.0, 0, 5], [0, 1, 3]]), (320, 240))
-    compensated = MotionDetector(DetectionConfig(motion_threshold=12, local_motion=False))
-    raw = MotionDetector(DetectionConfig(motion_threshold=12, compensate=False, local_motion=False))
+    compensated = MotionDetector(
+        DetectionConfig(motion_threshold=12, local_motion=False)
+    )
+    raw = MotionDetector(
+        DetectionConfig(motion_threshold=12, compensate=False, local_motion=False)
+    )
     compensated.update(first)
     raw.update(first)
     _, aligned_mask, _, matrix, reliable = compensated.update(second)
@@ -109,7 +113,9 @@ def make_video(path: Path, frames: int = 12):
     assert writer.isOpened()
     for index in range(frames):
         frame = np.zeros((120, 160, 3), np.uint8)
-        cv2.ellipse(frame, (30 + index * 4, 60), (12, 7), 0, 0, 360, (220, 220, 220), -1)
+        cv2.ellipse(
+            frame, (30 + index * 4, 60), (12, 7), 0, 0, 360, (220, 220, 220), -1
+        )
         writer.write(frame)
     writer.release()
 
@@ -141,7 +147,9 @@ def test_video_roundtrip_and_source_safety(tmp_path):
     with pytest.raises(ValueError):
         process_video(source, output, DetectionConfig(), ProcessingConfig())
     with pytest.raises(ValueError):
-        process_video(source, tmp_path / "empty.mp4", DetectionConfig(), ProcessingConfig(start=5))
+        process_video(
+            source, tmp_path / "empty.mp4", DetectionConfig(), ProcessingConfig(start=5)
+        )
     assert not (tmp_path / "empty.mp4").exists()
 
 
@@ -165,7 +173,15 @@ def test_cli_validation(arguments):
 def test_cli_missing_input(tmp_path):
     """Missing files report a controlled failure."""
     assert (
-        main(["--input", str(tmp_path / "missing.mp4"), "--output", str(tmp_path / "out.mp4")]) == 1
+        main(
+            [
+                "--input",
+                str(tmp_path / "missing.mp4"),
+                "--output",
+                str(tmp_path / "out.mp4"),
+            ]
+        )
+        == 1
     )
 
 
@@ -276,7 +292,9 @@ def test_local_flow_rejects_two_background_depths():
     current = previous.copy()
     for top, bottom, shift in ((0, 120, 2), (120, 240, 5)):
         current[top:bottom] = cv2.warpAffine(
-            previous[top:bottom], np.array([[1.0, 0, shift], [0, 1, 0]]), (320, bottom - top)
+            previous[top:bottom],
+            np.array([[1.0, 0, shift], [0, 1, 0]]),
+            (320, bottom - top),
         )
     mask = np.zeros_like(previous)
     mask[40:70, 110:150] = 255
@@ -288,7 +306,9 @@ def test_local_flow_rejects_two_background_depths():
 
 def test_unreliable_motion_opt_out():
     """The explicit comparison option restores unfiltered failed-fit behaviour."""
-    detector = MotionDetector(DetectionConfig(local_motion=False, suppress_unreliable=False))
+    detector = MotionDetector(
+        DetectionConfig(local_motion=False, suppress_unreliable=False)
+    )
     frame = np.zeros((120, 160, 3), np.uint8)
     detector.update(frame)
     cv2.rectangle(frame, (40, 40), (65, 55), (255, 255, 255), -1)
@@ -296,8 +316,12 @@ def test_unreliable_motion_opt_out():
     assert detector.suppression_reason is None
 
 
-@pytest.mark.parametrize("extra_frames, succeeds", [(0, True), (3, True), (4, False), (30, False)])
-def test_inaccurate_tail_metadata(tmp_path, monkeypatch, caplog, extra_frames, succeeds):
+@pytest.mark.parametrize(
+    "extra_frames, succeeds", [(0, True), (3, True), (4, False), (30, False)]
+)
+def test_inaccurate_tail_metadata(
+    tmp_path, monkeypatch, caplog, extra_frames, succeeds
+):
     """Tolerate small metadata overcounts but reject substantial premature decoding stops."""
     from fishtrack import video
 
@@ -310,12 +334,17 @@ def test_inaccurate_tail_metadata(tmp_path, monkeypatch, caplog, extra_frames, s
         """Simulate a backend overstating the source length."""
         metadata = original_read_metadata(capture)
         return video.VideoMetadata(
-            metadata.width, metadata.height, metadata.fps, metadata.frame_count + extra_frames
+            metadata.width,
+            metadata.height,
+            metadata.fps,
+            metadata.frame_count + extra_frames,
         )
 
     monkeypatch.setattr(video, "read_metadata", inaccurate_metadata)
     if succeeds:
-        assert process_video(source, output, DetectionConfig(), ProcessingConfig()) == 12
+        assert (
+            process_video(source, output, DetectionConfig(), ProcessingConfig()) == 12
+        )
         capture = cv2.VideoCapture(str(output))
         decoded = 0
         while capture.read()[0]:

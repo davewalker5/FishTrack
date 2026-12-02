@@ -33,7 +33,10 @@ def test_proposal_clamping_nms_and_stable_order():
     )
     scores = np.array([0.9, 0.8, 0.7, 0.99, 0.95])
     proposals = filter_proposals(boxes, scores, ["fish"] * 5, 100, 100, 10)
-    assert [proposal.box for proposal in proposals] == [(10, 20, 31, 41), (0, 70, 50, 30)]
+    assert [proposal.box for proposal in proposals] == [
+        (10, 20, 31, 41),
+        (0, 70, 50, 30),
+    ]
     assert len(filter_proposals(boxes, scores, ["fish"] * 5, 100, 100, 1)) == 1
     with pytest.raises(ValueError):
         filter_proposals(boxes, scores, ["fish"], 100, 100, 10)
@@ -129,7 +132,8 @@ def test_missing_grounding_weights_are_actionable(tmp_path):
     """Missing weights fail locally without attempting a network download."""
     with pytest.raises(OSError, match="setup-grounding"):
         grounding.propose_regions(
-            np.zeros((100, 120, 3), np.uint8), settings(grounding_model=tmp_path / "missing")
+            np.zeros((100, 120, 3), np.uint8),
+            settings(grounding_model=tmp_path / "missing"),
         )
 
 
@@ -149,7 +153,9 @@ def test_pinned_snapshot_download_and_reuse(tmp_path, monkeypatch):
             (directory / filename).write_text("test")
 
     monkeypatch.setitem(
-        sys.modules, "huggingface_hub", SimpleNamespace(snapshot_download=snapshot_download)
+        sys.modules,
+        "huggingface_hub",
+        SimpleNamespace(snapshot_download=snapshot_download),
     )
     target = tmp_path / "model"
     assert grounding_setup.download_grounding(target) == target
@@ -172,7 +178,9 @@ def test_failed_snapshot_never_publishes_directory(tmp_path, monkeypatch):
         """Simulate a model-transfer failure."""
         raise OSError("transfer failed")
 
-    monkeypatch.setitem(sys.modules, "huggingface_hub", SimpleNamespace(snapshot_download=failed))
+    monkeypatch.setitem(
+        sys.modules, "huggingface_hub", SimpleNamespace(snapshot_download=failed)
+    )
     with pytest.raises(OSError):
         grounding_setup.download_grounding(tmp_path / "model")
     assert not list(tmp_path.iterdir())

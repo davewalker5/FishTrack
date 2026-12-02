@@ -44,23 +44,36 @@ def output_path(source: Path, options: UiOptions) -> Path:
     :return: New path distinct from source, refusing explicit overwrites.
     :raises ValueError: If output naming or directory choices are invalid.
     """
-    folder = source.parent if options.output_beside_input else Path(options.output_folder)
+    folder = (
+        source.parent if options.output_beside_input else Path(options.output_folder)
+    )
     if not options.output_beside_input and not options.output_folder:
         raise ValueError("Choose an output folder")
+
     if not folder.is_dir():
         raise ValueError("Output folder does not exist")
+
     if options.output_name:
         name = options.output_name
-        if Path(name).name != name or "\\" in name or Path(name).suffix.lower() != ".mp4":
+        if (
+            Path(name).name != name
+            or "\\" in name
+            or Path(name).suffix.lower() != ".mp4"
+        ):
             raise ValueError("Output name must be an MP4 filename without a folder")
+
         candidate = folder / name
         if (
             candidate.resolve() == source.resolve()
             or candidate.exists()
             or result_path(candidate).exists()
         ):
-            raise ValueError("Choose a new output filename; existing files are never overwritten")
+            raise ValueError(
+                "Choose a new output filename; existing files are never overwritten"
+            )
+
         return candidate
+
     find_method = "Auto" if options.selection == "automatic" else "Manual"
     method = "CV" if options.backend == "conventional" else "SAM2"
     stem = f"{source.stem}-{find_method}-{method}-tracked"
@@ -73,6 +86,7 @@ def output_path(source: Path, options: UiOptions) -> Path:
     ):
         candidate = folder / f"{stem}-{number:03d}.mp4"
         number += 1
+
     return candidate
 
 
@@ -88,14 +102,17 @@ def preview_frame(path: Path, start: float) -> tuple[Image, VideoMetadata]:
     try:
         if not capture.isOpened():
             raise ValueError("Cannot open the selected video")
+
         metadata = read_metadata(capture)
         frame_number = int(start * metadata.fps)
         if metadata.frame_count and frame_number >= metadata.frame_count:
             raise ValueError("Start time is beyond the video")
+
         capture.set(cv2.CAP_PROP_POS_FRAMES, frame_number)
         success, frame = capture.read()
         if not success:
             raise ValueError("Cannot decode the selected starting frame")
+
         return frame, metadata
     finally:
         capture.release()
@@ -108,4 +125,5 @@ def diagnostic_path(output: Path) -> Path:
     while candidate.exists():
         candidate = output.parent / f"{output.stem}-diagnostics-{number:03d}"
         number += 1
+
     return candidate

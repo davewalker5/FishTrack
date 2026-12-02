@@ -25,7 +25,12 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger(__name__)
 MAX_EXPERIMENT_FRAMES = 240
 MODEL_NAMES = {"tiny": "t", "small": "s", "base-plus": "b+", "large": "l"}
-CHECKPOINT_NAMES = {"tiny": "tiny", "small": "small", "base-plus": "base_plus", "large": "large"}
+CHECKPOINT_NAMES = {
+    "tiny": "tiny",
+    "small": "small",
+    "base-plus": "base_plus",
+    "large": "large",
+}
 CHECKPOINT_BASE_URL = "https://dl.fbaipublicfiles.com/segment_anything_2/092824"
 
 
@@ -74,8 +79,12 @@ def choose_device(torch: Any, requested: str) -> str:
     # Automatic selection prefers available accelerators; explicit choices must be available.
     if requested == "auto":
         return next(name for name in ("cuda", "mps", "cpu") if available[name])
+
     if requested not in available or not available[requested]:
-        raise OSError(f"SAM 2 device {requested!r} is unavailable; try --sam2-device cpu")
+        raise OSError(
+            f"SAM 2 device {requested!r} is unavailable; try --sam2-device cpu"
+        )
+
     return requested
 
 
@@ -86,7 +95,6 @@ def load_predictor(options: ProcessingConfig) -> tuple[Any, Any, str]:
     :return: PyTorch module, initialized video predictor and selected device.
     :raises OSError: For missing dependencies, weights or model initialization errors.
     """
-
     # Check local weights before constructing the predictor or loading heavy dependencies.
     specification = model_spec(options.sam2_model)
     checkpoint = options.sam2_checkpoint or Path("models") / specification.filename
@@ -95,23 +103,33 @@ def load_predictor(options: ProcessingConfig) -> tuple[Any, Any, str]:
             f"Missing SAM 2 checkpoint: {checkpoint}. Run scripts/setup-sam2.sh "
             f"{options.sam2_model}, or supply --sam2-checkpoint"
         )
+
     try:
         import torch
         from sam2.build_sam import build_sam2_video_predictor
     except ImportError as error:
-        raise OSError("SAM 2 dependencies are missing. Run scripts/setup-sam2.sh") from error
+        raise OSError(
+            "SAM 2 dependencies are missing. Run scripts/setup-sam2.sh"
+        ) from error
+
     device = choose_device(torch, options.sam2_device)
-    LOGGER.info("Loading SAM 2.1 %s on %s from %s", options.sam2_model, device, checkpoint)
+    LOGGER.info(
+        "Loading SAM 2.1 %s on %s from %s", options.sam2_model, device, checkpoint
+    )
     try:
         # CUDA-only hole filling is unnecessary for this portable CPU/MPS experiment.
         predictor = build_sam2_video_predictor(
-            specification.config, str(checkpoint), device=device, apply_postprocessing=False
+            specification.config,
+            str(checkpoint),
+            device=device,
+            apply_postprocessing=False,
         )
     except (RuntimeError, ValueError, OSError) as error:
         raise OSError(
             f"Cannot load SAM 2: {error}. Check the checkpoint/model pairing "
             "and try --sam2-device cpu"
         ) from error
+
     return torch, predictor, device
 
 
@@ -138,7 +156,9 @@ def annotate_masks(
     :raises ValueError: If model outputs do not match the source frame or object count.
     """
     if masks.shape != (len(object_ids), *frame.shape[:2]):
-        raise ValueError("SAM 2 masks do not match the frame dimensions or selected IDs")
+        raise ValueError(
+            "SAM 2 masks do not match the frame dimensions or selected IDs"
+        )
 
     # Keep source pixels untouched while adding annotations to a separate output image.
     result = frame.copy()
@@ -153,20 +173,25 @@ def annotate_masks(
             status = "no_mask"
         elif pixels < options.sam2_min_area:
             status = "below_min_area"
+
         if status != "visible":
             observations.append(MaskObservation(int(identifier), pixels, status, None))
             continue
 
         # Use the current mask silhouette rather than transporting a previous contour.
-        contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        contours, _ = cv2.findContours(
+            binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+        )
         box = cv2.boundingRect(cv2.findNonZero(binary))
         observations.append(MaskObservation(int(identifier), pixels, status, box))
         color = tuple(64 + (int(identifier) * factor) % 192 for factor in (47, 89, 137))
         if options.outline:
             cv2.drawContours(result, contours, -1, color, 2)
+
         x, y, width, height = box
         if options.bounding_boxes:
             cv2.rectangle(result, (x, y), (x + width, y + height), color, 1)
+
         if options.track_ids:
             cv2.putText(
                 result,
@@ -178,6 +203,7 @@ def annotate_masks(
                 1,
                 cv2.LINE_AA,
             )
+
     return result, observations
 
 
@@ -214,12 +240,15 @@ def process_sam2_frames(
 
     # Ensure staged frames are removed even if inference fails or the user cancels.
     with ExitStack() as stack:
-        temporary = stack.enter_context(tempfile.TemporaryDirectory(prefix="fishtrack-sam2-"))
+        temporary = stack.enter_context(
+            tempfile.TemporaryDirectory(prefix="fishtrack-sam2-")
+        )
         staging = Path(temporary)
         frame_count = 0
         regions = ()
         LOGGER.info(
-            "Preparing selected frames for SAM 2 (maximum %d frames)", MAX_EXPERIMENT_FRAMES
+            "Preparing selected frames for SAM 2 (maximum %d frames)",
+            MAX_EXPERIMENT_FRAMES,
         )
         for index, frame in frames:
             control.report(index, 0, "Preparing video frames")
@@ -234,22 +263,36 @@ def process_sam2_frames(
                 regions = prepare_initial_frame(frame, options, debug_dir, control)
                 if run is not None:
                     run.configuration["selected_rois"] = regions
+
                 for x, y, width, height in regions:
                     if x + width > metadata.width or y + height > metadata.height:
-                        raise ValueError("Selected SAM 2 ROI is outside the source frame")
+                        raise ValueError(
+                            "Selected SAM 2 ROI is outside the source frame"
+                        )
 
             # JPEGs follow the upstream loader contract; lossless PNGs preserve the export image.
-            for extension, parameters in (("jpg", [cv2.IMWRITE_JPEG_QUALITY, 95]), ("png", [])):
-                if not cv2.imwrite(str(staging / f"{index:06d}.{extension}"), frame, parameters):
+            for extension, parameters in (
+                ("jpg", [cv2.IMWRITE_JPEG_QUALITY, 95]),
+                ("png", []),
+            ):
+                if not cv2.imwrite(
+                    str(staging / f"{index:06d}.{extension}"), frame, parameters
+                ):
                     raise OSError("Cannot stage frames for SAM 2")
+
             frame_count += 1
+
         if not frame_count:
             raise ValueError("Requested clip contains no decodable frames")
+
         if not regions:
             raise ValueError("Select at least one fish for SAM 2")
+
         statistics = None
         if debug_dir is not None:
-            handle = stack.enter_context((debug_dir / "sam2-statistics.csv").open("w", newline=""))
+            handle = stack.enter_context(
+                (debug_dir / "sam2-statistics.csv").open("w", newline="")
+            )
             statistics = csv.writer(handle)
             statistics.writerow(
                 [
@@ -264,6 +307,7 @@ def process_sam2_frames(
                     "height",
                 ]
             )
+
         count = 0
         try:
             with torch.inference_mode():
@@ -285,16 +329,19 @@ def process_sam2_frames(
                         obj_id=identifier,
                         box=np.array([x, y, x + width, y + height], dtype=np.float32),
                     )
+
                 for index, object_ids, logits in predictor.propagate_in_video(state):
                     control.check()
 
                     # Reject reordered frames or unexpected IDs before publishing.
                     if index != count or index >= frame_count:
                         raise OSError("SAM 2 returned unexpected frame ordering")
+
                     if len(object_ids) != len(regions) or set(object_ids) != set(
                         range(1, len(regions) + 1)
                     ):
                         raise OSError("SAM 2 returned unexpected object IDs")
+
                     original = cv2.imread(str(staging / f"{index:06d}.png"))
                     if original is None:
                         raise OSError("Cannot read staged original frame")
@@ -306,6 +353,7 @@ def process_sam2_frames(
                     )
                     if run is not None:
                         capture_sam2(run, start_frame + index, observations)
+
                     writer.write(rendered)
                     control.show(rendered)
                     control.report(index + 1, frame_count, "Tracking fish with SAM 2")
@@ -321,11 +369,15 @@ def process_sam2_frames(
                                     *(observation.box or ("", "", "", "")),
                                 ]
                             )
-                            path = debug_dir / f"{index:06d}-object-{observation.identifier}.png"
+                            path = (
+                                debug_dir
+                                / f"{index:06d}-object-{observation.identifier}.png"
+                            )
                             if not cv2.imwrite(
                                 str(path), masks[object_index].astype(np.uint8) * 255
                             ):
                                 raise OSError("Cannot write SAM 2 diagnostic mask")
+
                     count += 1
                     if count == 1 or count % 10 == 0:
                         LOGGER.info("SAM 2: processed %d/%d frames", count, frame_count)
@@ -340,7 +392,10 @@ def process_sam2_frames(
             raise OSError(
                 f"SAM 2 produced {count} of {frame_count} frames; output was not published"
             )
+
         LOGGER.info(
-            "SAM 2 completed %d frames in %.1f seconds", count, time.perf_counter() - started
+            "SAM 2 completed %d frames in %.1f seconds",
+            count,
+            time.perf_counter() - started,
         )
         return count

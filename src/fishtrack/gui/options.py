@@ -37,7 +37,10 @@ class OptionsPanel(QTabWidget):
         form = QFormLayout()
         tracking_layout.addLayout(form)
         self._combo(
-            form, "Method", "backend", [("SAM 2", "sam2"), ("Conventional CV", "conventional")]
+            form,
+            "Method",
+            "backend",
+            [("SAM 2", "sam2"), ("Conventional CV", "conventional")],
         )
         self._combo(
             form,
@@ -46,7 +49,9 @@ class OptionsPanel(QTabWidget):
             [("Automatic proposals", "automatic"), ("Select manually", "manual")],
         )
         self._number(form, "Start (seconds)", "start", 0, 864000, decimals=2)
-        self._number(form, "Duration (0 = remainder)", "duration", 0, 864000, decimals=2)
+        self._number(
+            form, "Duration (0 = remainder)", "duration", 0, 864000, decimals=2
+        )
         self._number(form, "Frame limit", "max_frames", 0, 10000000)
         self.sam_group = QGroupBox("SAM 2")
         sam = QFormLayout(self.sam_group)
@@ -80,8 +85,12 @@ class OptionsPanel(QTabWidget):
         detection_layout.addLayout(detection)
         self._check(detection, "Review proposed boxes", "review")
         self._line(detection, "Find objects described as", "grounding_prompt")
-        self._number(detection, "Detection threshold", "grounding_threshold", 0.01, 1, decimals=2)
-        self._number(detection, "Text threshold", "grounding_text_threshold", 0.01, 1, decimals=2)
+        self._number(
+            detection, "Detection threshold", "grounding_threshold", 0.01, 1, decimals=2
+        )
+        self._number(
+            detection, "Text threshold", "grounding_text_threshold", 0.01, 1, decimals=2
+        )
         self._number(detection, "Maximum proposals", "max_auto_rois", 1, 100)
         self._combo(detection, "Compute device", "grounding_device", self._devices())
         self._path(detection, "Model folder (blank = default)", "grounding_model", True)
@@ -107,6 +116,7 @@ class OptionsPanel(QTabWidget):
             ("Appearance threshold", "tracking_threshold", 0.001, 1, 3),
         ):
             self._number(motion, label, key, low, high, decimals)
+
         self._check(motion, "Compensate camera motion", "compensate")
         self._check(motion, "Filter local background motion", "local_motion")
         motion_layout.addStretch()
@@ -181,6 +191,7 @@ class OptionsPanel(QTabWidget):
             widget.setDecimals(decimals)
             widget.setRange(low, high)
             widget.setSingleStep(10**-decimals if decimals else 1)
+
         widget.valueChanged.connect(self._changed)
         form.addRow(label, widget)
         self._register(key, widget)
@@ -192,6 +203,7 @@ class OptionsPanel(QTabWidget):
         widget = QComboBox()
         for text, value in choices:
             widget.addItem(text, value)
+
         widget.currentIndexChanged.connect(self._changed)
         form.addRow(label, widget)
         self._register(key, widget)
@@ -228,11 +240,14 @@ class OptionsPanel(QTabWidget):
         """Select a local directory or model checkpoint without downloading anything."""
         widget = self.controls[key]
         if directory:
-            path = QFileDialog.getExistingDirectory(self, "Choose folder", widget.text())
+            path = QFileDialog.getExistingDirectory(
+                self, "Choose folder", widget.text()
+            )
         else:
             path, _ = QFileDialog.getOpenFileName(
                 self, "Choose checkpoint", widget.text(), "Model (*.pt)"
             )
+
         if path:
             widget.setText(path)
 
@@ -254,6 +269,7 @@ class OptionsPanel(QTabWidget):
         selection.clear()
         for label, value in choices:
             selection.addItem(label, value)
+
         index = selection.findData(selected)
         selection.setCurrentIndex(max(0, index))
         selection.blockSignals(False)
@@ -284,7 +300,8 @@ class OptionsPanel(QTabWidget):
         frame_limit = self.controls["max_frames"]
         frame_limit.blockSignals(True)
         frame_limit.setRange(
-            1 if options.backend == "sam2" else 0, 240 if options.backend == "sam2" else 10000000
+            1 if options.backend == "sam2" else 0,
+            240 if options.backend == "sam2" else 10000000,
         )
         frame_limit.blockSignals(False)
         for key, value in asdict(options).items():
@@ -298,7 +315,9 @@ class OptionsPanel(QTabWidget):
                 widget.setValue(value)
             else:
                 widget.setText(value)
+
             widget.blockSignals(False)
+
         self._update_backend()
         self._update_output()
 
@@ -314,4 +333,5 @@ class OptionsPanel(QTabWidget):
                 values[key] = widget.value()
             else:
                 values[key] = widget.text().strip()
+
         return validated_options(values)

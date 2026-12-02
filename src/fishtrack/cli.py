@@ -17,7 +17,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--input", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--outline", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument(
+        "--outline", action=argparse.BooleanOptionalAction, default=True
+    )
     parser.add_argument("--track-ids", action="store_true")
     parser.add_argument("--bounding-boxes", action="store_true")
     parser.add_argument("--min-area", type=float, default=80)
@@ -44,7 +46,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--start", type=float, default=0, help="Start time in seconds")
     parser.add_argument("--duration", type=float, help="Clip duration in seconds")
     parser.add_argument("--max-frames", type=int)
-    parser.add_argument("--max-distance", type=float, default=60, help="Tracking gate in pixels")
+    parser.add_argument(
+        "--max-distance", type=float, default=60, help="Tracking gate in pixels"
+    )
     parser.add_argument("--max-missing", type=int, default=5)
     parser.add_argument("--min-hits", type=int, default=3)
     parser.add_argument(
@@ -93,7 +97,9 @@ def build_parser() -> argparse.ArgumentParser:
         default="tiny",
         help="SAM 2.1 checkpoint size",
     )
-    parser.add_argument("--sam2-checkpoint", type=Path, help="Local SAM 2.1 checkpoint path")
+    parser.add_argument(
+        "--sam2-checkpoint", type=Path, help="Local SAM 2.1 checkpoint path"
+    )
     parser.add_argument(
         "--sam2-device",
         choices=("auto", "cpu", "mps", "cuda"),
@@ -122,13 +128,19 @@ def build_parser() -> argparse.ArgumentParser:
         default=Path("models/grounding-dino-tiny"),
         help="Local Grounding DINO model directory",
     )
-    parser.add_argument("--grounding-prompt", default="fish.", help="Text describing ROI targets")
+    parser.add_argument(
+        "--grounding-prompt", default="fish.", help="Text describing ROI targets"
+    )
     parser.add_argument("--grounding-threshold", type=float, default=0.3)
     parser.add_argument("--grounding-text-threshold", type=float, default=0.25)
-    parser.add_argument("--grounding-device", choices=("auto", "cpu", "mps", "cuda"), default="cpu")
+    parser.add_argument(
+        "--grounding-device", choices=("auto", "cpu", "mps", "cuda"), default="cpu"
+    )
     parser.add_argument("--max-auto-rois", type=int, default=10)
     parser.add_argument("--debug", action="store_true")
-    parser.add_argument("--debug-dir", type=Path, help="New directory for PNG diagnostics and CSV")
+    parser.add_argument(
+        "--debug-dir", type=Path, help="New directory for PNG diagnostics and CSV"
+    )
     return parser
 
 
@@ -141,7 +153,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     logging.basicConfig(
-        level=logging.DEBUG if args.debug else logging.INFO, format="%(levelname)s: %(message)s"
+        level=logging.DEBUG if args.debug else logging.INFO,
+        format="%(levelname)s: %(message)s",
     )
     try:
         detection = DetectionConfig(
@@ -186,9 +199,11 @@ def main(argv: list[str] | None = None) -> int:
         )
     except ValueError as error:
         parser.error(str(error))
+
     try:
         process_video(args.input, args.output, detection, options, args.debug_dir)
     except (ValueError, OSError, cv2.error) as error:
         logging.getLogger(__name__).error("%s", error)
         return 1
+
     return 0

@@ -77,8 +77,10 @@ class ProcessingWorker(QThread):
         while not request.ready.wait(0.1):
             if self.cancel_event.is_set():
                 raise ProcessingCancelled("Processing cancelled during fish selection")
+
         if self.cancel_event.is_set() or request.result is None:
             raise ProcessingCancelled("Fish selection cancelled")
+
         return request.result
 
     def run(self) -> None:
@@ -91,7 +93,12 @@ class ProcessingWorker(QThread):
         )
         try:
             count = process_video(
-                self.source, self.output, self.detection, self.options, self.debug_dir, hooks
+                self.source,
+                self.output,
+                self.detection,
+                self.options,
+                self.debug_dir,
+                hooks,
             )
         except ProcessingCancelled as error:
             LOGGER.info("%s", error)
@@ -103,4 +110,5 @@ class ProcessingWorker(QThread):
         else:
             if self.last_frame is not None:
                 self.preview.emit(self.last_frame.copy())
+
             self.result = JobResult("completed", count)

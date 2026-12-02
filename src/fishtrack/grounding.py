@@ -41,14 +41,19 @@ def intersection_over_union(
     other_x, other_y, other_width, other_height = second
 
     # Measure shared area without counting separated rectangles as overlapping.
-    intersection = max(0, min(x + width, other_x + other_width) - max(x, other_x)) * max(
-        0, min(y + height, other_y + other_height) - max(y, other_y)
-    )
+    intersection = max(
+        0, min(x + width, other_x + other_width) - max(x, other_x)
+    ) * max(0, min(y + height, other_y + other_height) - max(y, other_y))
     return intersection / (width * height + other_width * other_height - intersection)
 
 
 def filter_proposals(
-    boxes: np.ndarray, scores: np.ndarray, labels: list[str], width: int, height: int, maximum: int
+    boxes: np.ndarray,
+    scores: np.ndarray,
+    labels: list[str],
+    width: int,
+    height: int,
+    maximum: int,
 ) -> list[RegionProposal]:
     """Clamp XYXY predictions to the image and suppress duplicate rectangles.
 
@@ -61,8 +66,15 @@ def filter_proposals(
     :return: Valid regions sorted by score, with IoU above 0.5 suppressed.
     :raises ValueError: For inconsistent model outputs or invalid image/limit parameters.
     """
-    if scores.ndim != 1 or boxes.shape != (len(scores), 4) or len(labels) != len(scores):
-        raise ValueError("Grounding DINO outputs have inconsistent box/score/label counts")
+    if (
+        scores.ndim != 1
+        or boxes.shape != (len(scores), 4)
+        or len(labels) != len(scores)
+    ):
+        raise ValueError(
+            "Grounding DINO outputs have inconsistent box/score/label counts"
+        )
+
     if width < 1 or height < 1 or maximum < 1:
         raise ValueError("Image dimensions and proposal limit must be positive")
 
@@ -71,12 +83,14 @@ def filter_proposals(
     for coordinates, score, label in zip(boxes, scores, labels, strict=True):
         if not np.isfinite(coordinates).all() or not np.isfinite(score):
             continue
+
         left = max(0, min(width, math.floor(coordinates[0])))
         top = max(0, min(height, math.floor(coordinates[1])))
         right = max(0, min(width, math.ceil(coordinates[2])))
         bottom = max(0, min(height, math.ceil(coordinates[3])))
         if right - left < 8 or bottom - top < 8:
             continue
+
         candidates.append(
             RegionProposal((left, top, right - left, bottom - top), float(score), label)
         )
@@ -86,11 +100,13 @@ def filter_proposals(
     accepted: list[RegionProposal] = []
     for candidate in candidates:
         if all(
-            intersection_over_union(candidate.box, previous.box) <= 0.5 for previous in accepted
+            intersection_over_union(candidate.box, previous.box) <= 0.5
+            for previous in accepted
         ):
             accepted.append(candidate)
             if len(accepted) == maximum:
                 break
+
     return accepted
 
 
@@ -103,7 +119,10 @@ def propose_regions(frame: Image, options: ProcessingConfig) -> list[RegionPropo
     :raises OSError: If optional dependencies, local weights or inference are unavailable.
     """
     if not options.grounding_model.is_dir():
-        raise OSError("Grounding DINO weights are missing. Run scripts/setup-grounding.sh")
+        raise OSError(
+            "Grounding DINO weights are missing. Run scripts/setup-grounding.sh"
+        )
+
     try:
         import torch
         from PIL import Image as PillowImage
@@ -119,7 +138,6 @@ def propose_regions(frame: Image, options: ProcessingConfig) -> list[RegionPropo
     started = time.perf_counter()
     LOGGER.info("Proposing starting-frame regions for %r on %s", prompt, device)
     try:
-
         # Use only local model assets and disallow downloaded executable model code.
         processor = AutoProcessor.from_pretrained(
             str(options.grounding_model), local_files_only=True, trust_remote_code=False
@@ -163,13 +181,18 @@ def propose_regions(frame: Image, options: ProcessingConfig) -> list[RegionPropo
         raise OSError(
             f"Grounding DINO failed: {error}. Check local setup and try --grounding-device cpu"
         ) from error
+
     LOGGER.info(
-        "Proposed %d region(s) in %.1f seconds", len(proposals), time.perf_counter() - started
+        "Proposed %d region(s) in %.1f seconds",
+        len(proposals),
+        time.perf_counter() - started,
     )
     return proposals
 
 
-def save_proposals(frame: Image, proposals: list[RegionProposal], directory: Path) -> None:
+def save_proposals(
+    frame: Image, proposals: list[RegionProposal], directory: Path
+) -> None:
     """Write scored proposal JSON and a labelled preview into a new diagnostics directory.
 
     :param frame: Original starting frame.
@@ -195,5 +218,6 @@ def save_proposals(frame: Image, proposals: list[RegionProposal], directory: Pat
             (0, 255, 255),
             2,
         )
+
     if not cv2.imwrite(str(directory / "roi-proposals.jpg"), preview):
         raise OSError("Cannot write ROI proposal preview")

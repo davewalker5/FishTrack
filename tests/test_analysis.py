@@ -170,7 +170,9 @@ def test_incompatible_runs(change) -> None:
 def test_compatible_backends_and_explicit_pairing() -> None:
     """Source identity survives renaming and backends need not share configuration or IDs."""
     run = example_run()
-    second = replace(run, source="renamed.mp4", backend="sam2", configuration={"model": "tiny"})
+    second = replace(
+        run, source="renamed.mp4", backend="sam2", configuration={"model": "tiny"}
+    )
     validate_comparison(run, second)
 
 
@@ -179,7 +181,10 @@ def test_backend_adapters_preserve_missing_measurements() -> None:
     run = example_run()
     run.observations = []
     track = SimpleNamespace(
-        identifier=3, position=(10, 20), missing=0, detection=SimpleNamespace(box=(5, 10, 10, 20))
+        identifier=3,
+        position=(10, 20),
+        missing=0,
+        detection=SimpleNamespace(box=(5, 10, 10, 20)),
     )
     capture_cv(run, 20, [track])
     track.missing = 1
@@ -187,7 +192,9 @@ def test_backend_adapters_preserve_missing_measurements() -> None:
     assert run.observations[0].x == 10
     assert run.observations[1].x is None
     assert run.observations[1].box is None
-    report = SimpleNamespace(identifier=4, pixels=40, status="visible", box=(10, 20, 8, 10))
+    report = SimpleNamespace(
+        identifier=4, pixels=40, status="visible", box=(10, 20, 8, 10)
+    )
     capture_sam2(run, 22, [report])
     assert run.observations[-1].x == 14
     assert run.observations[-1].y == 25
@@ -199,7 +206,10 @@ def test_discontinuity_thresholds() -> None:
     run = example_run()
     run.observations[1] = replace(run.observations[1], x=300, box=(0, 0, 100, 100))
     possible = [event for event in track_events(run, 1) if event.inferred]
-    assert {event.kind for event in possible} >= {"possible_position_jump", "possible_area_jump"}
+    assert {event.kind for event in possible} >= {
+        "possible_position_jump",
+        "possible_area_jump",
+    }
     with pytest.raises(ValueError):
         track_events(run, 1, area_ratio_threshold=1)
 

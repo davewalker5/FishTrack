@@ -62,7 +62,9 @@ def test_visual_track_does_not_duplicate_current_candidates():
     """Candidates inside a followed object do not acquire a second ID."""
     tracker = Tracker()
     tracker.seed(object_frame(), ((50, 60, 36, 40),))
-    tracks = tracker.update([box_detection((53, 61, 36, 40))], np.eye(2, 3), object_frame(1))
+    tracks = tracker.update(
+        [box_detection((53, 61, 36, 40))], np.eye(2, 3), object_frame(1)
+    )
     assert len(tracks) == 1 and tracks[0].identifier == 1
 
 
@@ -148,7 +150,9 @@ def test_reference_and_manual_tracking_video(tmp_path: Path, monkeypatch, automa
     source = tmp_path / "source.mp4"
     output = tmp_path / "tracked.mp4"
     reference = tmp_path / "reference.png"
-    writer = cv2.VideoWriter(str(source), cv2.VideoWriter_fourcc(*"mp4v"), 12, (240, 180))
+    writer = cv2.VideoWriter(
+        str(source), cv2.VideoWriter_fourcc(*"mp4v"), 12, (240, 180)
+    )
     assert writer.isOpened()
     for index in range(8):
         writer.write(object_frame(index))
@@ -171,13 +175,18 @@ def test_reference_and_manual_tracking_video(tmp_path: Path, monkeypatch, automa
         options = ProcessingConfig(auto_roi=True, save_start_frame=reference)
     else:
         options = ProcessingConfig(rois=((50, 60, 36, 40),), save_start_frame=reference)
-    assert process_video(source, output, DetectionConfig(), options, tmp_path / "debug") == 8
+    assert (
+        process_video(source, output, DetectionConfig(), options, tmp_path / "debug")
+        == 8
+    )
     assert cv2.imread(str(reference)).shape == (180, 240, 3)
     with (tmp_path / "debug" / "statistics.csv").open() as handle:
         records = list(csv.DictReader(handle))
     assert all(record["detections"] == "0" for record in records)
     assert all(record["followed_tracks"] == "1" for record in records[1:])
-    assert all(record["suppression_reason"] == "unreliable_alignment" for record in records[1:])
+    assert all(
+        record["suppression_reason"] == "unreliable_alignment" for record in records[1:]
+    )
     # Refuse to overwrite a user-owned reference image and do not publish the new video.
     original = reference.read_bytes()
     with pytest.raises(FileExistsError):
@@ -220,7 +229,9 @@ def test_cancelled_picker_does_not_publish_video(tmp_path, monkeypatch):
 
     source = tmp_path / "source.mp4"
     output = tmp_path / "output.mp4"
-    writer = cv2.VideoWriter(str(source), cv2.VideoWriter_fourcc(*"mp4v"), 12, (240, 180))
+    writer = cv2.VideoWriter(
+        str(source), cv2.VideoWriter_fourcc(*"mp4v"), 12, (240, 180)
+    )
     assert writer.isOpened()
     writer.write(object_frame())
     writer.release()
@@ -232,7 +243,9 @@ def test_cancelled_picker_does_not_publish_video(tmp_path, monkeypatch):
 
     monkeypatch.setattr(video, "select_regions", cancelled)
     with pytest.raises(ValueError, match="cancelled"):
-        process_video(source, output, DetectionConfig(), ProcessingConfig(select_roi=True))
+        process_video(
+            source, output, DetectionConfig(), ProcessingConfig(select_roi=True)
+        )
     assert source.read_bytes() == original
     assert set(tmp_path.glob("*.mp4")) == {source}
 
@@ -241,7 +254,9 @@ def test_initial_size_drift_is_rejected():
     """A native tracker which collapses onto a small patch must not retain the ID."""
     from fishtrack.appearance import AppearanceFollower
 
-    follower = AppearanceFollower(object_frame(), box_detection((50, 60, 36, 40)), 0.035)
+    follower = AppearanceFollower(
+        object_frame(), box_detection((50, 60, 36, 40)), 0.035
+    )
 
     class CollapsedModel:
         """Return a spurious but internally accepted native tracking result."""
@@ -254,7 +269,12 @@ def test_initial_size_drift_is_rejected():
     gray = cv2.cvtColor(object_frame(), cv2.COLOR_BGR2GRAY)
     assert (
         follower.update(
-            object_frame(), gray, gray, box_detection((50, 60, 36, 40)), (67.5, 79.5), 60
+            object_frame(),
+            gray,
+            gray,
+            box_detection((50, 60, 36, 40)),
+            (67.5, 79.5),
+            60,
         )
         is None
     )
@@ -267,7 +287,9 @@ def test_picker_uses_first_processed_frame(tmp_path, monkeypatch):
 
     source = tmp_path / "source.mp4"
     output = tmp_path / "output.mp4"
-    writer = cv2.VideoWriter(str(source), cv2.VideoWriter_fourcc(*"mp4v"), 12, (240, 180))
+    writer = cv2.VideoWriter(
+        str(source), cv2.VideoWriter_fourcc(*"mp4v"), 12, (240, 180)
+    )
     assert writer.isOpened()
     for index in range(6):
         writer.write(object_frame(index))
@@ -281,7 +303,10 @@ def test_picker_uses_first_processed_frame(tmp_path, monkeypatch):
 
     monkeypatch.setattr(video, "select_regions", selected)
     options = ProcessingConfig(start=2 / 12, max_frames=2, select_roi=True)
-    assert process_video(source, output, DetectionConfig(), options, tmp_path / "debug") == 2
+    assert (
+        process_video(source, output, DetectionConfig(), options, tmp_path / "debug")
+        == 2
+    )
     assert len(seen) == 1
     capture = cv2.VideoCapture(str(source))
     for _ in range(3):
@@ -298,6 +323,8 @@ def test_small_automatic_region_does_not_abort_high_resolution_video():
     """Candidates too small for the visual model remain detector-only tracks."""
     tracker = Tracker(min_hits=1)
     frame = np.zeros((120, 3840, 3), np.uint8)
-    frame[50:70, 50:56] = np.random.default_rng(1).integers(0, 256, (20, 6, 3), dtype=np.uint8)
+    frame[50:70, 50:56] = np.random.default_rng(1).integers(
+        0, 256, (20, 6, 3), dtype=np.uint8
+    )
     tracks = tracker.update([box_detection((50, 50, 8, 20))], np.eye(2, 3), frame)
     assert len(tracks) == 1 and tracks[0].follower is None
