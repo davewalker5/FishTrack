@@ -28,15 +28,36 @@ fishtrack-ui = "fishtrack.gui.app:main"
 [project.optional-dependencies]
 dev = [
   "pytest>=8,<10",
-  "ruff>=0.11,<1"
+  "ruff>=0.11,<1",
+  "blank-line-after-blocks"
 ]
 
 [tool.ruff]
-line-length = 100
+line-length = 88
 target-version = "py312"
+indent-width = 4
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP"]
+select = [
+    "E",     # PEP 8 errors
+    "W",     # PEP 8 warnings
+    "D",     # Docstring conventions
+    "N",     # PEP 8 naming conventions
+    "F",     # Pyflakes
+    "I",     # Import organisation
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.ruff.lint.pycodestyle]
+max-doc-length = 88
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+docstring-code-format = true
 
 [tool.setuptools.packages.find]
 where = ["src"]
